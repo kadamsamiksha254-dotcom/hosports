@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HOSPORTS | Elite Performance Gear</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <script src="https://js.stripe.com/v3/"></script>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    
+    <style>
+        :root { --accent: #E91E63; --bg: #050505; --card: #0A0A0A; --text: #FFFFFF; --text-dim: #888; }
+        * { box-sizing: border-box; transition: all 0.3s ease; }
+        body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; margin: 0; overflow-x: hidden; }
+
+        /* Navigation */
+        nav { display: flex; justify-content: space-between; padding: 25px 8%; border-bottom: 1px solid #111; position: sticky; top: 0; background: rgba(5,5,5,0.9); backdrop-filter: blur(10px); z-index: 1000; }
+        .logo { font-weight: 900; letter-spacing: 6px; text-transform: uppercase; font-size: 1.2rem; cursor: pointer; }
+        .nav-links { display: flex; gap: 40px; align-items: center; }
+        .nav-links a { font-size: 0.75rem; letter-spacing: 2px; text-decoration: none; color: var(--text); font-weight: 700; cursor: pointer; }
+        .nav-links a:hover { color: var(--accent); }
+
+        /* Hero Section */
+        .hero { height: 80vh; display: flex; flex-direction: column; justify-content: center; padding: 0 8%; background: linear-gradient(to right, #000, transparent), url('https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=1500&q=80'); background-size: cover; background-position: center; border-bottom: 1px solid #111; }
+        .hero h1 { font-size: clamp(3rem, 10vw, 6rem); margin: 0; line-height: 0.85; font-weight: 900; letter-spacing: -4px; }
+        .hero p { color: var(--text-dim); max-width: 500px; margin: 30px 0; font-size: 1.1rem; line-height: 1.6; }
+
+        /* Containers & Grids */
+        .container { padding: 80px 8%; }
+        .section-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 50px; border-left: 4px solid var(--accent); padding-left: 20px; }
+        .section-header h2 { margin: 0; font-size: 2rem; letter-spacing: 2px; text-transform: uppercase; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 40px; }
+        
+        /* Product Cards */
+        .card { background: var(--card); border: 1px solid #151515; padding: 20px; position: relative; overflow: hidden; cursor: pointer; }
+        .card:hover { border-color: var(--accent); transform: translateY(-10px); }
+        .card .img-placeholder { height: 350px; background: #000; margin-bottom: 20px; border: 1px solid #111; background-size: cover; background-position: center; }
+        .card h3 { margin: 0; font-weight: 400; font-size: 1.1rem; letter-spacing: 1px; }
+        .card .price { color: var(--accent); font-weight: 900; font-size: 1.4rem; margin: 15px 0; }
+
+        /* Forms & Filters */
+        select, input { background: #000; color: white; border: 1px solid #222; padding: 12px; outline: none; }
+        select:focus, input:focus { border-color: var(--accent); }
+
+        /* Modals */
+        .modal-overlay {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95); z-index: 2000;
+            align-items: center; justify-content: center;
+            backdrop-filter: blur(15px); animation: fadeIn 0.4s ease;
+        }
+        .modal-content {
+            background: #0a0a0a; width: 90%; max-width: 1000px;
+            border: 1px solid #222; position: relative; padding: 50px;
+            animation: slideUp 0.5s cubic-bezier(0.2, 1, 0.3, 1);
+        }
+        .modal-body { display: flex; gap: 50px; align-items: center; }
+        .modal-image { width: 50%; height: 500px; background-size: cover; background-position: center; border: 1px solid #111; }
+        .modal-info { width: 50%; color: white; }
+
+        /* Premium Size Picker */
+        .size-picker { display: flex; gap: 15px; margin: 15px 0 30px 0; }
+        .size-box {
+            width: 50px; height: 50px; border: 1px solid #333;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 0.8rem; font-weight: 700; color: #888;
+        }
+        .size-box:hover { border-color: var(--accent); color: white; }
+        .size-box.selected { background: var(--accent); border-color: var(--accent); color: white; }
+
+        /* Labels & Badges */
+        .premium-label { color: var(--accent); letter-spacing: 5px; font-size: 0.65rem; text-transform: uppercase; font-weight: 900; margin-bottom: 10px; }
+        .modal-price { font-size: 2.5rem; color: white; font-weight: 900; margin: 20px 0; }
+        .premium-badges { display: flex; flex-direction: column; gap: 12px; margin-bottom: 40px; font-size: 0.75rem; letter-spacing: 1px; color: #00FF00; }
+
+        /* Buttons */
+        .premium-button { background: var(--accent); color: white; border: none; padding: 20px; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; cursor: pointer; width: 100%; }
+        .close-btn { position: absolute; top: 30px; right: 30px; background: none; border: none; color: white; font-size: 2.5rem; cursor: pointer; line-height: 1; }
+
+        /* Sidebar */
+        #cart-sidebar { position: fixed; right: -400px; top: 0; width: 400px; height: 100%; background: #080808; border-left: 1px solid #222; z-index: 2500; padding: 40px; transition: 0.5s; }
+        #cart-sidebar.active { right: 0; box-shadow: -20px 0 50px rgba(0,0,0,0.8); }
+
+        /* Size Guide Table */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; color: white; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #222; font-size: 0.8rem; }
+
+        .modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.95);
+    backdrop-filter: blur(10px);
+}   
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        /* About Section */
+        #about-section { background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%); }
+        .about-container { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+        .about-content h2 { font-size: 3rem; font-weight: 900; letter-spacing: -2px; margin-bottom: 30px; line-height: 1.2; }
+        .about-content p { color: var(--text-dim); font-size: 1rem; line-height: 1.8; margin-bottom: 20px; }
+        .about-values { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 50px; }
+        .value-item { padding: 30px; border: 1px solid #222; background: rgba(233, 30, 99, 0.05); transition: all 0.3s ease; }
+        .value-item:hover { border-color: var(--accent); background: rgba(233, 30, 99, 0.1); transform: translateY(-5px); }
+        .value-item h3 { color: var(--accent); font-size: 1.2rem; letter-spacing: 2px; margin: 0 0 15px 0; text-transform: uppercase; }
+        .value-item p { margin: 0; color: var(--text-dim); font-size: 0.9rem; line-height: 1.6; }
+        .about-image { height: 500px; background: linear-gradient(45deg, var(--accent), #ff1493); position: relative; overflow: hidden; border: 1px solid #222; }
+        .about-image::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: url('https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center; opacity: 0.8; }
+
+        @media (max-width: 768px) {
+            .about-container { grid-template-columns: 1fr; gap: 40px; }
+            .about-content h2 { font-size: 2rem; }
+            .about-values { grid-template-columns: 1fr; }
+        }
+
+        /* Login Page Logo */
+        .login-logo { text-align: center; margin-bottom: 40px; }
+        .login-logo-circle { width: 80px; height: 80px; margin: 0 auto 20px; background: linear-gradient(135deg, #E91E63, #ff1493); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(233, 30, 99, 0.3); }
+        .login-logo-circle svg { width: 50px; height: 50px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
+        .login-logo-text { font-size: 1.5rem; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; color: var(--text); }
+        .login-logo-tagline { font-size: 0.65rem; letter-spacing: 2px; color: var(--text-dim); margin-top: 5px; }
+        
+        footer { padding: 50px 8%; text-align: center; border-top: 1px solid #111; color: #444; font-size: 0.8rem; letter-spacing: 3px; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div class="logo" onclick="window.location.reload()">HOSPORTS.</div>
+        <div class="nav-links">
+            <a href="#shop">COLLECTION</a>
+            <a href="#about">ABOUT</a>
+            <a onclick="toggleCart()">CART (<span id="cart-count">0</span>)</a>
+            <a href="#account">ACCOUNT</a>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <span style="color:var(--accent); font-weight:700; letter-spacing:5px; margin-bottom:20px;">EST. 2010</span>
+        <h1>UNLEASH<br>PERFORMANCE.</h1>
+        <p>Experience the intersection of high-performance engineering and premium aesthetic. Engineered for those who lead the pack.</p>
+        <button style="width:auto; padding: 20px 60px; background:#E91E63; color:white; font-weight:800;" onclick="document.getElementById('shop').scrollIntoView()">Explore Collection</button>
+    </section>
+
+    <div class="container" id="about">
+        <div class="section-header">
+            <div>
+                <p style="color:var(--text-dim); margin:0; font-size:0.7rem; letter-spacing:3px;">DISCOVER</p>
+                <h1>ABOUT HOSPORTS</h1>
+            </div>
+        </div>
+    </div>
+
+    <div id="about-section">
+        <div class="container">
+            <div class="about-container">
+                <div class="about-content">
+                    <h2>ENGINEERED FOR CHAMPIONS</h2>
+                    <p>Since 2010, HOSPORTS has been at the forefront of premium athletic performance wear. We believe that champions are not born—they are engineered. Our mission is to provide elite athletes and enthusiasts with gear that transcends ordinary sportswear.</p>
+                    <p>Every stitch, every fabric, every design element is meticulously crafted to deliver uncompromising performance, durability, and style. We don't just sell activewear; we empower athletes to unleash their true potential.</p>
+                    
+                    <div class="about-values">
+                        <div class="value-item">
+                            <h3>QUALITY</h3>
+                            <p>Premium fabrics sourced globally and engineered in India for optimal performance and durability.</p>
+                        </div>
+                        <div class="value-item">
+                            <h3>INNOVATION</h3>
+                            <p>Cutting-edge moisture-wicking technology and contemporary design for the modern athlete.</p>
+                        </div>
+                        <div class="value-item">
+                            <h3>AUTHENTICITY</h3>
+                            <p>Genuine commitment to delivering authentic pro-level performance wear accessible to everyone.</p>
+                        </div>
+                        <div class="value-item">
+                            <h3>COMMUNITY</h3>
+                            <p>Building a global community of passionate athletes and fitness enthusiasts who dare to excel.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="about-image"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container" id="shop">
+        <div class="section-header">
+            <div>
+                <p style="color:var(--text-dim); margin:0; font-size:0.7rem; letter-spacing:3px;">CURATED SELECTION</p>
+                <h2>ACTIVEWEAR</h2>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 20px; margin-bottom: 40px; border-bottom: 1px solid #111; padding-bottom: 20px;">
+            <select id="filter-category" onchange="filterProducts()">
+                <option value="all">ALL CATEGORIES</option>
+                <option value="Activewear">ACTIVEWEAR</option>
+                <option value="Trackpant">TRACKPANT</option>
+                <option value="Shorts">SHORTS</option>
+                <option value="Jersey">JERSEY</option>
+            </select>
+            <select id="filter-price" onchange="filterProducts()">
+                <option value="all">ANY PRICE</option>
+                <option value="under-500">UNDER Rs.500</option>
+                <option value="over-100">Rs.500 - Rs.1000</option>
+            </select>
+        </div>
+
+        <div id="product-list" class="grid"></div>
+    </div>
+
+    <div id="product-modal" class="modal-overlay" onclick="closeProductModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="close-btn" onclick="toggleProductModal()">×</button>
+            <div class="modal-body">
+                <div id="modal-img" class="modal-image"></div>
+                <div class="modal-info">
+                    <p id="modal-category" class="premium-label"></p>
+                    <h2 id="modal-name" style="font-size: 2.5rem; margin: 0; font-weight: 900; letter-spacing: -1px;"></h2>
+                    <div id="modal-price" class="modal-price"></div>
+                    <p id="modal-description" style="color:#888; line-height:1.8; margin-bottom:30px;"></p>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+                        <p class="premium-label" style="margin-top: 20px;">SELECT SIZE</p>
+                        <a onclick="openSizeGuide()" style="color: var(--text-dim); font-size: 0.6rem; letter-spacing: 1px; cursor: pointer; text-decoration: underline;">SIZE GUIDE</a>
+                    </div>
+                    <div class="size-picker">
+                        <div class="size-box" onclick="selectSize(this)">S</div>
+                        <div class="size-box" onclick="selectSize(this)">M</div>
+                        <div class="size-box" onclick="selectSize(this)">L</div>
+                        <div class="size-box" onclick="selectSize(this)">XL</div>
+                        <div class="size-box" onclick="selectSize(this)">2XL</div>
+                        <div class="size-box" onclick="selectSize(this)">3XL</div>
+                    </div>
+
+                    <div class="premium-badges">
+                        <span>✦ AUTHENTIC PRO FABRIC</span>
+                        <span>✦ MOISTURE-WICKING TECH</span>
+                        <span>✦ ENGINEERED IN INDIA</span>
+                    </div>
+                    
+                    <button id="modal-add-btn" class="premium-button">ADD TO BAG</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="size-guide-modal" class="modal-overlay" style="z-index: 3000;" onclick="this.style.display='none'">
+        <div class="modal-content" style="max-width: 500px; padding: 40px;" onclick="event.stopPropagation()">
+            <button class="close-btn" onclick="document.getElementById('size-guide-modal').style.display='none'">×</button>
+            <h2 style="letter-spacing: 2px;">SIZE GUIDE</h2>
+            <p style="color: var(--text-dim); font-size: 0.8rem; margin-bottom: 20px;">Measurements in inches</p>
+            <table>
+                <tr><th>SIZE</th><th>CHEST</th><th>WAIST</th></tr>
+                <tr><td>S</td><td>36-38</td><td>30-32</td></tr>
+                <tr><td>M</td><td>38-40</td><td>32-34</td></tr>
+                <tr><td>L</td><td>40-42</td><td>34-36</td></tr>
+                <tr><td>XL</td><td>42-44</td><td>36-38</td></tr>
+                <tr><td>2XL</td><td>44-46</td><td>38-40</td></tr>
+                <tr><td>3XL</td><td>46-48</td><td>40-42</td></tr>
+            </table>
+        </div>
+    </div>
+
+    <div id="cart-sidebar">
+        <h2 style="letter-spacing: 3px; border-bottom: 1px solid #222; padding-bottom: 20px;">YOUR BAG</h2>
+        <div id="cart-items-list" style="max-height: 50vh; overflow-y: auto; margin-bottom: 20px;"></div>
+        <div style="border-top: 1px solid #222; padding-top: 20px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px; font-weight:900;">
+                <span>TOTAL</span>
+                <span style="color:var(--accent);">₹<span id="cart-total-amount">0</span></span>
+            </div>
+            <select id="payment-method" style="width:100%; margin-bottom:20px;">
+                <option value="stripe">STRIPE (CREDIT/DEBIT)</option>
+                <option value="razorpay">RAZORPAY (UPI/NETBANKING)</option>
+                <option value="cod">CASH ON DELIVERY</option>
+            </select>
+            <button onclick="confirmOrder()" class="premium-button">CONFIRM & PAY</button>
+            <button onclick="toggleCart()" style="background:transparent; color:white; border:1px solid #333; margin-top:10px;" class="premium-button">CLOSE</button>
+        </div>
+    </div>
+
+    <div class="container" id="account">
+    <div id="auth-section" class="auth-container" style="max-width: 450px; margin: 0 auto; background: var(--card); padding: 50px; border: 1px solid #111;">
+        <div class="login-logo">
+            <div class="login-logo-text">HOSPORTS</div>
+            <div class="login-logo-tagline">ELITE PERFORMANCE GEAR</div>
+        </div>
+        <h2 style="text-align:center; letter-spacing:4px; margin-bottom:40px;">MEMBER ACCESS</h2>
+        
+        <!-- Google Sign In Button -->
+        <div id="g_id_onload"
+             data-client_id="680112920649-aaq3t9cub0rfloi6i953ds0vairtf7b7.apps.googleusercontent.com"
+             data-callback="handleGoogleLogin">
+        </div>
+        <div class="g_id_signin" 
+             data-type="standard" 
+             data-size="large" 
+             data-theme="filled_black"
+             data-text="signup_with"
+             data-shape="rectangular"
+             data-logo_alignment="left"
+             data-width="350"
+             style="margin: 0 auto 30px;">
+        </div>
+        
+        <div style="text-align:center; color:#444; margin:20px 0; font-size:0.7rem; letter-spacing:2px;">OR</div>
+        
+        <input type="email" id="email" placeholder="EMAIL ADDRESS" style="width:100%; margin-bottom:20px;">
+        <input type="password" id="password" placeholder="PASSWORD" style="width:100%; margin-bottom:20px;">
+        <button onclick="handleAuth('login')" class="premium-button">Sign In</button>
+        <p style="text-align:center; color:var(--text-dim); font-size:0.8rem; margin-top:20px; cursor:pointer;" onclick="handleAuth('register')">Don't have an account? Join the elite.</p>
+    </div>
+</div>
+
+    <div class="container" id="profile-section" style="display: none;">
+    <div class="section-header">
+        <div>
+            <p class="premium-label">MEMBER DASHBOARD</p>
+            <h2 id="user-display-email">LOADING...</h2>
+        </div>
+        <button onclick="logout()" style="width:auto; border:1px solid var(--accent); background:transparent; color:var(--accent); padding:10px 20px;">SIGN OUT</button>
+    </div>
+    <div class="grid">
+        <div class="card" style="grid-column: span 3;">
+            <h3 style="letter-spacing:2px;">ORDER HISTORY</h3>
+            <div id="order-history-list"></div>
+        </div>
+    </div>
+</div>
+<div id="order-success-modal" class="modal-overlay" style="display:none; align-items:center; justify-content:center; z-index:2000;">
+    <div class="card" style="max-width:400px; text-align:center; padding:40px; border:1px solid var(--accent);">
+        <div style="font-size:3rem; color:#E91E63; margin-bottom:20px;">✓</div>
+        <h2 style="letter-spacing:4px;">ORDER CONFIRMED</h2>
+        <p style="color:#888; font-size:0.8rem; margin:20px 0;">THANK YOU FOR YOUR PURCHASE. YOUR GEAR IS BEING PREPARED FOR DISPATCH.</p>
+        <div style="border-top:1px solid #222; border-bottom:1px solid #222; padding:15px 0; margin-bottom:20px;">
+            <p style="font-size:0.7rem; color:#444; margin-bottom:5px;">TRANSACTION COMPLETED VIA</p>
+            <p id="success-method" style="font-weight:700; letter-spacing:2px;"></p>
+        </div>
+        <button onclick="closeSuccessModal()" style="background:var(--accent); color:black; font-weight:900; width:100%; padding:15px; border:none; cursor:pointer;">CONTINUE SHOPPING</button>
+    </div>
+</div>
+
+    <footer>HOSPORTS PREMIUM SPORTING GOODS © 2010</footer>
+    <script src="script.js"></script>
+</body>
+</html>
