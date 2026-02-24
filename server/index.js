@@ -10,21 +10,7 @@ require('dotenv').config();
 const app = express();
 
 // --- MIDDLEWARE ---
-// --- MIDDLEWARE ---
-
-
-// --- MIDDLEWARE ---
-app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
-    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, user-email');
-    res.header('Access-Control-Allow-Credentials', 'true');
-    if (req.method === 'OPTIONS') {
-        return res.sendStatus(200);
-    }
-    next();
-});
-
+app.use(cors());
 app.use(express.json());
 app.use('/images', express.static(path.join(__dirname, 'public/images')));
 
@@ -93,14 +79,18 @@ app.get('/api/products', async (req, res) => {
 
 app.get('/api/user/orders', async (req, res) => {
     const token = req.headers.authorization?.split(' ')[1];
-    if (!token) return res.status(401).json({ message: "Unauthorized" });
+    const email = req.headers['user-email'];
+    
+    if (!token || !email) return res.status(401).json({ message: "Unauthorized" });
+    
     try {
-        const decoded = jwt.verify(token, 'HOSPORTS_SECRET');
-        const user = await User.findById(decoded.id);
-        const orders = await Order.find({ userEmail: user.email }).sort({ date: -1 });
-        res.json({ success: true, email: user.email, orders });
-    } catch (err) { res.status(401).json({ message: "Session Expired" }); }
+        const orders = await Order.find({ userEmail: email }).sort({ date: -1 });
+        res.json({ success: true, email: email, orders });
+    } catch (err) { 
+        res.status(500).json({ message: "Database Error" }); 
+    }
 });
+
 
 app.post('/api/orders', async (req, res) => {
     try {
