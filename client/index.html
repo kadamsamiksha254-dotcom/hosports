@@ -9,7 +9,6 @@
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-    
     <style>
         :root { --accent: #E91E63; --bg: #050505; --card: #0A0A0A; --text: #FFFFFF; --text-dim: #888; }
         * { box-sizing: border-box; transition: all 0.3s ease; }
@@ -32,7 +31,7 @@
         .section-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 50px; border-left: 4px solid var(--accent); padding-left: 20px; }
         .section-header h2 { margin: 0; font-size: 2rem; letter-spacing: 2px; text-transform: uppercase; }
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 40px; }
-        
+
         /* Product Cards */
         .card { background: var(--card); border: 1px solid #151515; padding: 20px; position: relative; overflow: hidden; cursor: pointer; }
         .card:hover { border-color: var(--accent); transform: translateY(-10px); }
@@ -81,26 +80,32 @@
         .close-btn { position: absolute; top: 30px; right: 30px; background: none; border: none; color: white; font-size: 2.5rem; cursor: pointer; line-height: 1; }
 
         /* Sidebar */
-        #cart-sidebar { position: fixed; right: -400px; top: 0; width: 400px; height: 100%; background: #080808; border-left: 1px solid #222; z-index: 2500; padding: 40px; transition: 0.5s; }
+        #cart-sidebar { position: fixed; right: -400px; top: 0; width: 400px; height: 100%; background: #080808; border-left: 1px solid #222; z-index: 2500; padding: 40px; transition: 0.5s; overflow-y: auto; }
         #cart-sidebar.active { right: 0; box-shadow: -20px 0 50px rgba(0,0,0,0.8); }
 
         /* Size Guide Table */
         table { width: 100%; border-collapse: collapse; margin-top: 20px; color: white; }
         th, td { padding: 12px; text-align: left; border-bottom: 1px solid #222; font-size: 0.8rem; }
 
-        .modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0,0,0,0.95);
-    backdrop-filter: blur(10px);
-}   
+        /* Address Form Styles */
+        .address-section { background: #0a0a0a; border: 1px solid #1a1a1a; padding: 40px; margin-top: 40px; }
+        .address-section h3 { margin: 0 0 8px 0; font-size: 1rem; letter-spacing: 3px; text-transform: uppercase; }
+        .address-section .addr-sub { color: var(--text-dim); font-size: 0.7rem; letter-spacing: 1px; margin-bottom: 30px; }
+        .addr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .addr-field { display: flex; flex-direction: column; gap: 8px; }
+        .addr-field.full { grid-column: span 2; }
+        .addr-field label { font-size: 0.6rem; letter-spacing: 2px; color: var(--text-dim); font-weight: 700; }
+        .addr-field input, .addr-field select {
+            background: #050505; color: white; border: 1px solid #222;
+            padding: 14px; font-size: 0.85rem; width: 100%; outline: none;
+        }
+        .addr-field input:focus, .addr-field select:focus { border-color: var(--accent); }
+        .addr-field select option { background: #050505; }
+        .required-star { color: var(--accent); }
 
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        
+
         /* About Section */
         #about-section { background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%); }
         .about-container { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
@@ -118,15 +123,15 @@
             .about-container { grid-template-columns: 1fr; gap: 40px; }
             .about-content h2 { font-size: 2rem; }
             .about-values { grid-template-columns: 1fr; }
+            .addr-grid { grid-template-columns: 1fr; }
+            .addr-field.full { grid-column: span 1; }
         }
 
         /* Login Page Logo */
         .login-logo { text-align: center; margin-bottom: 40px; }
-        .login-logo-circle { width: 80px; height: 80px; margin: 0 auto 20px; background: linear-gradient(135deg, #E91E63, #ff1493); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(233, 30, 99, 0.3); }
-        .login-logo-circle svg { width: 50px; height: 50px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
         .login-logo-text { font-size: 1.5rem; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; color: var(--text); }
         .login-logo-tagline { font-size: 0.65rem; letter-spacing: 2px; color: var(--text-dim); margin-top: 5px; }
-        
+
         footer { padding: 50px 8%; text-align: center; border-top: 1px solid #111; color: #444; font-size: 0.8rem; letter-spacing: 3px; }
     </style>
 </head>
@@ -165,24 +170,11 @@
                     <h2>ENGINEERED FOR CHAMPIONS</h2>
                     <p>Since 2010, HOSPORTS has been at the forefront of premium athletic performance wear. We believe that champions are not born—they are engineered. Our mission is to provide elite athletes and enthusiasts with gear that transcends ordinary sportswear.</p>
                     <p>Every stitch, every fabric, every design element is meticulously crafted to deliver uncompromising performance, durability, and style. We don't just sell activewear; we empower athletes to unleash their true potential.</p>
-                    
                     <div class="about-values">
-                        <div class="value-item">
-                            <h3>QUALITY</h3>
-                            <p>Premium fabrics sourced globally and engineered in India for optimal performance and durability.</p>
-                        </div>
-                        <div class="value-item">
-                            <h3>INNOVATION</h3>
-                            <p>Cutting-edge moisture-wicking technology and contemporary design for the modern athlete.</p>
-                        </div>
-                        <div class="value-item">
-                            <h3>AUTHENTICITY</h3>
-                            <p>Genuine commitment to delivering authentic pro-level performance wear accessible to everyone.</p>
-                        </div>
-                        <div class="value-item">
-                            <h3>COMMUNITY</h3>
-                            <p>Building a global community of passionate athletes and fitness enthusiasts who dare to excel.</p>
-                        </div>
+                        <div class="value-item"><h3>QUALITY</h3><p>Premium fabrics sourced globally and engineered in India for optimal performance and durability.</p></div>
+                        <div class="value-item"><h3>INNOVATION</h3><p>Cutting-edge moisture-wicking technology and contemporary design for the modern athlete.</p></div>
+                        <div class="value-item"><h3>AUTHENTICITY</h3><p>Genuine commitment to delivering authentic pro-level performance wear accessible to everyone.</p></div>
+                        <div class="value-item"><h3>COMMUNITY</h3><p>Building a global community of passionate athletes and fitness enthusiasts who dare to excel.</p></div>
                     </div>
                 </div>
                 <div class="about-image"></div>
@@ -216,6 +208,7 @@
         <div id="product-list" class="grid"></div>
     </div>
 
+    <!-- Product Modal -->
     <div id="product-modal" class="modal-overlay" onclick="closeProductModal(event)">
         <div class="modal-content" onclick="event.stopPropagation()">
             <button class="close-btn" onclick="toggleProductModal()">×</button>
@@ -226,7 +219,6 @@
                     <h2 id="modal-name" style="font-size: 2.5rem; margin: 0; font-weight: 900; letter-spacing: -1px;"></h2>
                     <div id="modal-price" class="modal-price"></div>
                     <p id="modal-description" style="color:#888; line-height:1.8; margin-bottom:30px;"></p>
-                    
                     <div style="display: flex; justify-content: space-between; align-items: flex-end;">
                         <p class="premium-label" style="margin-top: 20px;">SELECT SIZE</p>
                         <a onclick="openSizeGuide()" style="color: var(--text-dim); font-size: 0.6rem; letter-spacing: 1px; cursor: pointer; text-decoration: underline;">SIZE GUIDE</a>
@@ -239,19 +231,18 @@
                         <div class="size-box" onclick="selectSize(this)">2XL</div>
                         <div class="size-box" onclick="selectSize(this)">3XL</div>
                     </div>
-
                     <div class="premium-badges">
                         <span>✦ AUTHENTIC PRO FABRIC</span>
                         <span>✦ MOISTURE-WICKING TECH</span>
                         <span>✦ ENGINEERED IN INDIA</span>
                     </div>
-                    
                     <button id="modal-add-btn" class="premium-button">ADD TO BAG</button>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- Size Guide Modal -->
     <div id="size-guide-modal" class="modal-overlay" style="z-index: 3000;" onclick="this.style.display='none'">
         <div class="modal-content" style="max-width: 500px; padding: 40px;" onclick="event.stopPropagation()">
             <button class="close-btn" onclick="document.getElementById('size-guide-modal').style.display='none'">×</button>
@@ -269,10 +260,13 @@
         </div>
     </div>
 
+    <!-- Cart Sidebar -->
     <div id="cart-sidebar">
         <h2 style="letter-spacing: 3px; border-bottom: 1px solid #222; padding-bottom: 20px;">YOUR BAG</h2>
-        <div id="cart-items-list" style="max-height: 50vh; overflow-y: auto; margin-bottom: 20px;"></div>
+        <div id="cart-items-list" style="max-height: 40vh; overflow-y: auto; margin-bottom: 20px;"></div>
         <div style="border-top: 1px solid #222; padding-top: 20px;">
+            <!-- Address Preview Slot -->
+            <div id="cart-address-preview"></div>
             <div style="display:flex; justify-content:space-between; margin-bottom:20px; font-weight:900;">
                 <span>TOTAL</span>
                 <span style="color:var(--accent);">₹<span id="cart-total-amount">0</span></span>
@@ -287,66 +281,154 @@
         </div>
     </div>
 
+    <!-- Login / Account Section -->
     <div class="container" id="account">
-    <div id="auth-section" class="auth-container" style="max-width: 450px; margin: 0 auto; background: var(--card); padding: 50px; border: 1px solid #111;">
-        <div class="login-logo">
-            <div class="login-logo-text">HOSPORTS</div>
-            <div class="login-logo-tagline">ELITE PERFORMANCE GEAR</div>
-        </div>
-        <h2 style="text-align:center; letter-spacing:4px; margin-bottom:40px;">MEMBER ACCESS</h2>
-        
-        <!-- Google Sign In Button -->
-        <div id="g_id_onload"
-             data-client_id="680112920649-aaq3t9cub0rfloi6i953ds0vairtf7b7.apps.googleusercontent.com"
-             data-callback="handleGoogleLogin">
-        </div>
-        <div class="g_id_signin" 
-             data-type="standard" 
-             data-size="large" 
-             data-theme="filled_black"
-             data-text="signup_with"
-             data-shape="rectangular"
-             data-logo_alignment="left"
-             data-width="350"
-             style="margin: 0 auto 30px;">
-        </div>
-        
-        <div style="text-align:center; color:#444; margin:20px 0; font-size:0.7rem; letter-spacing:2px;">OR</div>
-        
-        <input type="email" id="email" placeholder="EMAIL ADDRESS" style="width:100%; margin-bottom:20px;">
-        <input type="password" id="password" placeholder="PASSWORD" style="width:100%; margin-bottom:20px;">
-        <button onclick="handleAuth('login')" class="premium-button">Sign In</button>
-        <p style="text-align:center; color:var(--text-dim); font-size:0.8rem; margin-top:20px; cursor:pointer;" onclick="handleAuth('register')">Don't have an account? Join the elite.</p>
-    </div>
-</div>
+        <div id="auth-section" class="auth-container" style="max-width: 450px; margin: 0 auto; background: var(--card); padding: 50px; border: 1px solid #111;">
+            <div class="login-logo">
+                <div class="login-logo-text">HOSPORTS</div>
+                <div class="login-logo-tagline">ELITE PERFORMANCE GEAR</div>
+            </div>
+            <h2 style="text-align:center; letter-spacing:4px; margin-bottom:40px;">MEMBER ACCESS</h2>
 
+            <div id="g_id_onload"
+                 data-client_id="680112920649-aaq3t9cub0rfloi6i953ds0vairtf7b7.apps.googleusercontent.com"
+                 data-callback="handleGoogleLogin">
+            </div>
+            <div class="g_id_signin"
+                 data-type="standard"
+                 data-size="large"
+                 data-theme="filled_black"
+                 data-text="signup_with"
+                 data-shape="rectangular"
+                 data-logo_alignment="left"
+                 data-width="350"
+                 style="margin: 0 auto 30px;">
+            </div>
+
+            <div style="text-align:center; color:#444; margin:20px 0; font-size:0.7rem; letter-spacing:2px;">OR</div>
+
+            <input type="email" id="email" placeholder="EMAIL ADDRESS" style="width:100%; margin-bottom:20px;">
+            <input type="password" id="password" placeholder="PASSWORD" style="width:100%; margin-bottom:20px;">
+            <button onclick="handleAuth('login')" class="premium-button">Sign In</button>
+            <p style="text-align:center; color:var(--text-dim); font-size:0.8rem; margin-top:20px; cursor:pointer;" onclick="handleAuth('register')">Don't have an account? Join the elite.</p>
+        </div>
+    </div>
+
+    <!-- Profile Section -->
     <div class="container" id="profile-section" style="display: none;">
-    <div class="section-header">
-        <div>
-            <p class="premium-label">MEMBER DASHBOARD</p>
-            <h2 id="user-display-email">LOADING...</h2>
+        <div class="section-header">
+            <div>
+                <p class="premium-label">MEMBER DASHBOARD</p>
+                <h2 id="user-display-email">LOADING...</h2>
+            </div>
+            <button onclick="logout()" style="width:auto; border:1px solid var(--accent); background:transparent; color:var(--accent); padding:10px 20px;">SIGN OUT</button>
         </div>
-        <button onclick="logout()" style="width:auto; border:1px solid var(--accent); background:transparent; color:var(--accent); padding:10px 20px;">SIGN OUT</button>
-    </div>
-    <div class="grid">
-        <div class="card" style="grid-column: span 3;">
-            <h3 style="letter-spacing:2px;">ORDER HISTORY</h3>
-            <div id="order-history-list"></div>
+
+        <div class="grid">
+            <!-- Order History Card -->
+            <div class="card" style="grid-column: span 2;">
+                <h3 style="letter-spacing:2px; margin-bottom:20px;">ORDER HISTORY</h3>
+                <div id="order-history-list"></div>
+            </div>
+
+            <!-- Delivery Address Card -->
+            <div class="card">
+                <h3 style="letter-spacing:2px; margin-bottom:5px;">DELIVERY ADDRESS</h3>
+                <p style="color:var(--text-dim); font-size:0.7rem; letter-spacing:1px; margin-bottom:25px;">Required for order dispatch</p>
+
+                <div class="addr-grid">
+                    <div class="addr-field">
+                        <label>FULL NAME <span class="required-star">*</span></label>
+                        <input type="text" id="addr-fullName" placeholder="e.g. Samiksha Kadam">
+                    </div>
+                    <div class="addr-field">
+                        <label>PHONE NUMBER <span class="required-star">*</span></label>
+                        <input type="tel" id="addr-phone" placeholder="+91 98765 43210">
+                    </div>
+                    <div class="addr-field full">
+                        <label>ADDRESS LINE 1 <span class="required-star">*</span></label>
+                        <input type="text" id="addr-addressLine1" placeholder="Flat / House No., Street Name">
+                    </div>
+                    <div class="addr-field full">
+                        <label>ADDRESS LINE 2 <span style="color:#555;">(OPTIONAL)</span></label>
+                        <input type="text" id="addr-addressLine2" placeholder="Landmark, Area, Colony">
+                    </div>
+                    <div class="addr-field">
+                        <label>CITY <span class="required-star">*</span></label>
+                        <input type="text" id="addr-city" placeholder="e.g. Mumbai">
+                    </div>
+                    <div class="addr-field">
+                        <label>PIN CODE <span class="required-star">*</span></label>
+                        <input type="text" id="addr-pinCode" placeholder="e.g. 400001" maxlength="6">
+                    </div>
+                    <div class="addr-field">
+                        <label>STATE <span class="required-star">*</span></label>
+                        <select id="addr-state">
+                            <option value="">SELECT STATE</option>
+                            <option>Andhra Pradesh</option>
+                            <option>Arunachal Pradesh</option>
+                            <option>Assam</option>
+                            <option>Bihar</option>
+                            <option>Chhattisgarh</option>
+                            <option>Delhi</option>
+                            <option>Goa</option>
+                            <option>Gujarat</option>
+                            <option>Haryana</option>
+                            <option>Himachal Pradesh</option>
+                            <option>Jharkhand</option>
+                            <option>Karnataka</option>
+                            <option>Kerala</option>
+                            <option>Madhya Pradesh</option>
+                            <option>Maharashtra</option>
+                            <option>Manipur</option>
+                            <option>Meghalaya</option>
+                            <option>Mizoram</option>
+                            <option>Nagaland</option>
+                            <option>Odisha</option>
+                            <option>Punjab</option>
+                            <option>Rajasthan</option>
+                            <option>Sikkim</option>
+                            <option>Tamil Nadu</option>
+                            <option>Telangana</option>
+                            <option>Tripura</option>
+                            <option>Uttar Pradesh</option>
+                            <option>Uttarakhand</option>
+                            <option>West Bengal</option>
+                        </select>
+                    </div>
+                    <div class="addr-field">
+                        <label>COUNTRY</label>
+                        <select id="addr-country">
+                            <option value="India">India</option>
+                            <option value="UAE">UAE</option>
+                            <option value="USA">USA</option>
+                            <option value="UK">UK</option>
+                            <option value="Singapore">Singapore</option>
+                            <option value="Australia">Australia</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button id="save-address-btn" onclick="saveAddress()" class="premium-button" style="margin-top:25px;">
+                    SAVE ADDRESS
+                </button>
+            </div>
         </div>
     </div>
-</div>
-<div id="order-success-modal" class="modal-overlay" style="display:none; align-items:center; justify-content:center; z-index:2000;">
-    <div class="card" style="max-width:400px; text-align:center; padding:40px; border:1px solid var(--accent);">
-        <div style="font-size:3rem; color:#E91E63; margin-bottom:20px;">✓</div>
-        <h2 style="letter-spacing:4px;">ORDER CONFIRMED</h2>
-        <p style="color:#888; font-size:0.8rem; margin:20px 0;">THANK YOU FOR YOUR PURCHASE. YOUR GEAR IS BEING PREPARED FOR DISPATCH.</p>
-        <div style="border-top:1px solid #222; border-bottom:1px solid #222; padding:15px 0; margin-bottom:20px;">
-            <p style="font-size:0.7rem; color:#444; margin-bottom:5px;">TRANSACTION COMPLETED VIA</p>
-            <p id="success-method" style="font-weight:700; letter-spacing:2px;"></p>
+
+    <!-- Order Success Modal -->
+    <div id="order-success-modal" class="modal-overlay" style="display:none; align-items:center; justify-content:center; z-index:2000;">
+        <div class="card" style="max-width:400px; text-align:center; padding:40px; border:1px solid var(--accent);">
+            <div style="font-size:3rem; color:#E91E63; margin-bottom:20px;">✓</div>
+            <h2 style="letter-spacing:4px;">ORDER CONFIRMED</h2>
+            <p style="color:#888; font-size:0.8rem; margin:20px 0;">THANK YOU FOR YOUR PURCHASE. YOUR GEAR IS BEING PREPARED FOR DISPATCH.</p>
+            <div style="border-top:1px solid #222; border-bottom:1px solid #222; padding:15px 0; margin-bottom:20px;">
+                <p style="font-size:0.7rem; color:#444; margin-bottom:5px;">TRANSACTION COMPLETED VIA</p>
+                <p id="success-method" style="font-weight:700; letter-spacing:2px;"></p>
+            </div>
+            <button onclick="closeSuccessModal()" style="background:var(--accent); color:black; font-weight:900; width:100%; padding:15px; border:none; cursor:pointer;">CONTINUE SHOPPING</button>
         </div>
-        <button onclick="closeSuccessModal()" style="background:var(--accent); color:black; font-weight:900; width:100%; padding:15px; border:none; cursor:pointer;">CONTINUE SHOPPING</button>
     </div>
-</div>
 
     <footer>HOSPORTS PREMIUM SPORTING GOODS © 2010</footer>
     <script src="script.js"></script>

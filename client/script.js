@@ -2,6 +2,7 @@ const API_URL = 'http://localhost:5000/api';
 let allProducts = [];
 let cart = JSON.parse(localStorage.getItem('hosports_cart')) || [];
 let selectedSize = null;
+let savedAddress = null; // Holds the user's saved delivery address
 
 // --- 1. PRODUCT ENGINE ---
 async function loadProducts() {
@@ -21,8 +22,8 @@ function renderProducts(products) {
     const list = document.getElementById('product-list');
     list.innerHTML = products.map(p => `
         <div class="card">
-            <div class="img-placeholder" 
-                 style="background: url('${p.image}') center/cover; cursor: zoom-in;" 
+            <div class="img-placeholder"
+                 style="background: url('${p.image}') center/cover; cursor: zoom-in;"
                  onclick="openProductModal('${p._id}')">
             </div>
             <p style="color:#888; font-size:0.7rem; letter-spacing:2px;">${p.category.toUpperCase()}</p>
@@ -36,20 +37,14 @@ function renderProducts(products) {
 // Google OAuth Handler
 function handleGoogleLogin(response) {
     const credential = response.credential;
-    
-    // Decode JWT to get user info
     const payload = JSON.parse(atob(credential.split('.')[1]));
     const email = payload.email;
     const name = payload.name;
-    
-    // Store token and email
     localStorage.setItem('token', credential);
     localStorage.setItem('userEmail', email);
-    
     console.log(`GOOGLE AUTH SUCCESS: ${name}`);
     showProfile();
 }
-
 
 // --- 2. CART SYSTEM ---
 function addToCart(name, price) {
@@ -82,7 +77,7 @@ function toggleCart() {
 function updateCartDisplay() {
     const list = document.getElementById('cart-items-list');
     const totalDisplay = document.getElementById('cart-total-amount');
-    
+
     if (cart.length === 0) {
         list.innerHTML = "<p style='color:#444; text-align:center; margin-top:50px;'>Your bag is empty.</p>";
         totalDisplay.innerText = "0";
@@ -98,6 +93,31 @@ function updateCartDisplay() {
             <button onclick="removeFromCart(${index})" style="background:none; color:#E91E63; border:none; cursor:pointer; font-size:0.7rem; font-weight:800;">REMOVE</button>
         </div>
     `).join('');
+
+    // Show saved address preview in cart
+    const addrPreview = document.getElementById('cart-address-preview');
+    if (addrPreview) {
+        if (savedAddress && savedAddress.addressLine1) {
+            addrPreview.innerHTML = `
+                <div style="font-size:0.7rem; color:#888; border:1px solid #222; padding:12px; margin-bottom:15px; line-height:1.8;">
+                    <p style="margin:0 0 5px; color:#E91E63; font-weight:700; letter-spacing:1px;">DELIVERING TO</p>
+                    <p style="margin:0;">${savedAddress.fullName}</p>
+                    <p style="margin:0;">${savedAddress.addressLine1}${savedAddress.addressLine2 ? ', ' + savedAddress.addressLine2 : ''}</p>
+                    <p style="margin:0;">${savedAddress.city}, ${savedAddress.state} - ${savedAddress.pinCode}</p>
+                    <p style="margin:0;">${savedAddress.phone}</p>
+                    <a onclick="document.getElementById('profile-section').scrollIntoView(); toggleCart();" 
+                       style="color:#E91E63; cursor:pointer; font-size:0.65rem; letter-spacing:1px;">CHANGE ADDRESS ›</a>
+                </div>
+            `;
+        } else {
+            addrPreview.innerHTML = `
+                <div style="font-size:0.7rem; color:#E91E63; border:1px solid #E91E63; padding:12px; margin-bottom:15px; cursor:pointer;"
+                     onclick="document.getElementById('profile-section').scrollIntoView(); toggleCart();">
+                    ⚠ NO DELIVERY ADDRESS SAVED — ADD ONE BEFORE CHECKOUT
+                </div>
+            `;
+        }
+    }
 
     const total = cart.reduce((sum, item) => sum + item.price, 0);
     totalDisplay.innerText = total;
@@ -117,14 +137,14 @@ async function handleAuth(type) {
             body: JSON.stringify({ email, password })
         });
         const data = await res.json();
-        
+
         if (data.success) {
             if (type === 'login') {
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('userEmail', email);
                 showProfile();
-            } else { 
-                alert("REGISTRATION SUCCESSFUL. WELCOME TO THE CLUB."); 
+            } else {
+                alert("REGISTRATION SUCCESSFUL. WELCOME TO THE CLUB.");
             }
         } else { alert(data.message || "AUTHENTICATION FAILED."); }
     } catch (err) { alert("SERVER OFFLINE: Check Port 5000."); }
@@ -132,7 +152,7 @@ async function handleAuth(type) {
 
 async function showProfile() {
     const token = localStorage.getItem('token');
-    const email = localStorage.getItem('userEmail'); 
+    const email = localStorage.getItem('userEmail');
     if (!token) return;
 
     const accSection = document.getElementById('account');
@@ -144,9 +164,9 @@ async function showProfile() {
 
     try {
         const res = await fetch(`${API_URL}/user/orders`, {
-            headers: { 
+            headers: {
                 'Authorization': `Bearer ${token}`,
-                'user-email': email 
+                'user-email': email
             }
         });
         const data = await res.json();
@@ -154,8 +174,97 @@ async function showProfile() {
             if (emailDisplay) emailDisplay.innerText = data.email;
             renderOrderHistory(data.orders);
         }
-    } catch (err) { 
+    } catch (err) {
         if (emailDisplay) emailDisplay.innerText = email || "ELITE MEMBER";
+    }
+
+    // Load saved address
+    await loadAddress();
+}
+
+// --- NEW: ADDRESS FUNCTIONS ---
+async function loadAddress() {
+    const email = localStorage.getItem('userEmail');
+    const token = localStorage.getItem('token');
+    if (!email || !token) return;
+
+    try {
+        const res = await fetch(`${API_URL}/user/address`, {
+            headers: { 'user-email': email, 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success && data.address) {
+            savedAddress = data.address;
+            populateAddressForm(data.address);
+        }
+    } catch (err) {
+        console.error("Could not load address:", err);
+    }
+}
+
+function populateAddressForm(addr) {
+    const fields = ['fullName', 'phone', 'addressLine1', 'addressLine2', 'city', 'pinCode', 'state', 'country'];
+    fields.forEach(f => {
+        const el = document.getElementById(`addr-${f}`);
+        if (el && addr[f]) el.value = addr[f];
+    });
+}
+
+async function saveAddress() {
+    const email = localStorage.getItem('userEmail');
+    const token = localStorage.getItem('token');
+    if (!email || !token) return alert("PLEASE SIGN IN FIRST.");
+
+    const addressData = {
+        fullName:     document.getElementById('addr-fullName').value.trim(),
+        phone:        document.getElementById('addr-phone').value.trim(),
+        addressLine1: document.getElementById('addr-addressLine1').value.trim(),
+        addressLine2: document.getElementById('addr-addressLine2').value.trim(),
+        city:         document.getElementById('addr-city').value.trim(),
+        pinCode:      document.getElementById('addr-pinCode').value.trim(),
+        state:        document.getElementById('addr-state').value,
+        country:      document.getElementById('addr-country').value
+    };
+
+    if (!addressData.fullName || !addressData.phone || !addressData.addressLine1 || !addressData.city || !addressData.pinCode) {
+        return alert("PLEASE FILL IN ALL REQUIRED FIELDS.");
+    }
+
+    const saveBtn = document.getElementById('save-address-btn');
+    saveBtn.innerText = "SAVING...";
+    saveBtn.disabled = true;
+
+    try {
+        const res = await fetch(`${API_URL}/user/address`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+                'user-email': email
+            },
+            body: JSON.stringify(addressData)
+        });
+        const data = await res.json();
+        if (data.success) {
+            savedAddress = data.address;
+            saveBtn.innerText = "ADDRESS SAVED ✓";
+            saveBtn.style.background = "#1a1a1a";
+            saveBtn.style.border = "1px solid #00FF00";
+            saveBtn.style.color = "#00FF00";
+            setTimeout(() => {
+                saveBtn.innerText = "SAVE ADDRESS";
+                saveBtn.style = "";
+                saveBtn.disabled = false;
+            }, 3000);
+        } else {
+            alert(data.message || "COULD NOT SAVE ADDRESS.");
+            saveBtn.innerText = "SAVE ADDRESS";
+            saveBtn.disabled = false;
+        }
+    } catch (err) {
+        alert("SERVER OFFLINE. CHECK PORT 5000.");
+        saveBtn.innerText = "SAVE ADDRESS";
+        saveBtn.disabled = false;
     }
 }
 
@@ -173,6 +282,7 @@ function renderOrderHistory(orders) {
             <div>
                 <span style="font-size:0.7rem; color:#888;">${new Date(o.createdAt || o.date).toLocaleDateString()}</span>
                 <p style="margin:5px 0; font-weight:700; letter-spacing:1px;">ORDER #${o._id.slice(-6).toUpperCase()}</p>
+                ${o.shippingAddress ? `<p style="margin:0; font-size:0.65rem; color:#666;">${o.shippingAddress.city}, ${o.shippingAddress.state}</p>` : ''}
             </div>
             <div style="text-align:right;">
                 <span style="color:#E91E63; font-weight:900;">₹${o.total}</span>
@@ -184,6 +294,7 @@ function renderOrderHistory(orders) {
 
 function logout() {
     localStorage.clear();
+    savedAddress = null;
     location.reload();
 }
 
@@ -200,6 +311,14 @@ async function confirmOrder() {
 
     if (cart.length === 0) {
         alert("YOUR BAG IS EMPTY.");
+        return;
+    }
+
+    // Block checkout if no address is saved
+    if (!savedAddress || !savedAddress.addressLine1) {
+        alert("PLEASE ADD A DELIVERY ADDRESS IN YOUR PROFILE BEFORE PLACING AN ORDER.");
+        toggleCart();
+        document.getElementById('profile-section').scrollIntoView({ behavior: 'smooth' });
         return;
     }
 
@@ -239,31 +358,30 @@ async function saveOrderToDB(userEmail, items, total, status) {
     try {
         const res = await fetch(`${API_URL}/orders`, {
             method: 'POST',
-            headers: { 
+            headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ userEmail, items, total, status })
+            body: JSON.stringify({
+                userEmail, items, total, status,
+                shippingAddress: savedAddress   // Include saved address with order
+            })
         });
 
         const data = await res.json();
         if (data.success) {
-            // 1. Clear Cart
             cart = [];
             localStorage.removeItem('hosports_cart');
             updateCartUI();
-            
-            // 2. Show Premium Success Modal
+
             const methodDisplay = document.getElementById('success-method');
-            if(methodDisplay) methodDisplay.innerText = method.toUpperCase();
+            if (methodDisplay) methodDisplay.innerText = method.toUpperCase();
             document.getElementById('order-success-modal').style.display = 'flex';
-            
-            // 3. Refresh profile in background
-            showProfile(); 
-            
-            // 4. Close cart sidebar
+
+            showProfile();
+
             const sidebar = document.getElementById('cart-sidebar');
-            if(sidebar) sidebar.classList.remove('active');
+            if (sidebar) sidebar.classList.remove('active');
         }
     } catch (err) {
         alert("CRITICAL ERROR: COULD NOT SAVE ORDER.");
@@ -320,6 +438,10 @@ function filterProducts() {
     if (priceRange === 'under-100') filtered = filtered.filter(p => p.price < 100);
     if (priceRange === 'over-100') filtered = filtered.filter(p => p.price >= 100);
     renderProducts(filtered);
+}
+
+function openSizeGuide() {
+    document.getElementById('size-guide-modal').style.display = 'flex';
 }
 
 // --- 6. INITIALIZE ---

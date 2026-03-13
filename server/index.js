@@ -2,33 +2,26 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
-const Razorpay = require('razorpay'); // Added for payment
-const crypto = require('crypto');     // Added for security
+const Razorpay = require('razorpay');
+const crypto = require('crypto');
 const path = require('path');
 require('dotenv').config();
 
 const app = express();
 
-// --- MIDDLEWARE ---
 app.use(cors());
 app.use(express.json());
 app.use('/images', express.static(path.join(__dirname, 'public/images')));
 
-
-
-
-// --- RAZORPAY INITIALIZATION ---
 const razorpay = new Razorpay({
     key_id: process.env.RAZORPAY_KEY_ID || 'rzp_test_your_id',
     key_secret: process.env.RAZORPAY_KEY_SECRET || 'your_secret'
 });
 
-// 1. DATABASE CONNECTION
 mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/hosports')
     .then(() => console.log('✅ HOsports Database Connected!'))
     .catch(err => console.log('❌ DB Error:', err));
 
-// 2. SCHEMAS
 const User = mongoose.model('User', new mongoose.Schema({
     email: { type: String, required: true, unique: true },
     password: { type: String, required: true }
@@ -38,7 +31,7 @@ const Product = mongoose.model('Product', new mongoose.Schema({
     name: String, 
     price: Number, 
     category: String, 
-    image: { type: String, required: true } // Matches your seeder requirements
+    image: { type: String, required: true }
 }));
 
 const Order = mongoose.model('Order', new mongoose.Schema({
@@ -48,10 +41,22 @@ const Order = mongoose.model('Order', new mongoose.Schema({
     paymentMethod: String,
     status: { type: String, default: 'Processing' }, 
     paymentId: String,
+    shippingAddress: Object,
     date: { type: Date, default: Date.now }
 }));
 
-// 3. AUTH ROUTES
+const Address = mongoose.model('Address', new mongoose.Schema({
+    userEmail: { type: String, required: true, unique: true },
+    fullName: String,
+    phone: String,
+    addressLine1: String,
+    addressLine2: String,
+    city: String,
+    pinCode: String,
+    state: String,
+    country: String
+}));
+
 app.post('/api/auth/register', async (req, res) => {
     try {
         const user = new User(req.body);
@@ -69,7 +74,6 @@ app.post('/api/auth/login', async (req, res) => {
     } else { res.status(401).json({ success: false, message: "Invalid Credentials" }); }
 });
 
-// 4. PRODUCT & ORDER ROUTES
 app.get('/api/products', async (req, res) => {
     try {
         const products = await Product.find();
@@ -78,10 +82,8 @@ app.get('/api/products', async (req, res) => {
 });
 
 app.get('/api/user/orders', async (req, res) => {
-    const token = req.headers.authorization?.split(' ')[1];
     const email = req.headers['user-email'];
-    
-    if (!token || !email) return res.status(401).json({ message: "Unauthorized" });
+    if (!email) return res.status(401).json({ message: "Unauthorized" });
     
     try {
         const orders = await Order.find({ userEmail: email }).sort({ date: -1 });
@@ -91,21 +93,46 @@ app.get('/api/user/orders', async (req, res) => {
     }
 });
 
-
 app.post('/api/orders', async (req, res) => {
     try {
-        const { userEmail, items, total, paymentMethod, status } = req.body;
-        const newOrder = new Order({ userEmail, items, total, paymentMethod, status: status || "Processing" });
+        const { userEmail, items, total, paymentMethod, status, shippingAddress } = req.body;
+        const newOrder = new Order({ userEmail, items, total, paymentMethod, status: status || "Processing", shippingAddress });
         await newOrder.save();
         res.json({ success: true, message: "Order stored in database" });
     } catch (err) { res.status(500).json({ success: false }); }
 });
 
-// --- 5. RAZORPAY VERIFICATION ROUTE ---
+app.get('/api/user/address', async (req, res) => {
+    const email = req.headers['user-email'];
+    if (!email) return res.status(401).json({ message: "Unauthorized" });
+    
+    try {
+        const address = await Address.findOne({ userEmail: email });
+        res.json({ success: true, address: address || {} });
+    } catch (err) {
+        res.status(500).json({ success: false, message: "Database Error" });
+    }
+});
+
+app.post('/api/user/address', async (req, res) => {
+    const email = req.headers['user-email'];
+    if (!email) return res.status(401).json({ message: "Unauthorized" });
+    
+    try {
+        const addressData = { ...req.body, userEmail: email };
+        const address = await Address.findOneAndUpdate(
+            { userEmail: email },
+            addressData,
+            { upsert: true, new: true }
+        );
+        res.json({ success: true, address, message: "Address saved successfully" });
+    } catch (err) {
+        res.status(500).json({ success: false, message: "Could not save address" });
+    }
+});
+
 app.post('/api/verify-payment', async (req, res) => {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, userEmail } = req.body;
-
-    // Premium Security: Verify the signature with your Secret Key
     const sign = razorpay_order_id + "|" + razorpay_payment_id;
     const expectedSign = crypto
         .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
@@ -113,7 +140,6 @@ app.post('/api/verify-payment', async (req, res) => {
         .digest("hex");
 
     if (razorpay_signature === expectedSign) {
-        // Success: Upgrade the "Processing" order to "Paid"
         await Order.findOneAndUpdate(
             { userEmail: userEmail, status: 'Processing' }, 
             { status: 'Paid', paymentId: razorpay_payment_id }
