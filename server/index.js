@@ -150,4 +150,24 @@ app.post('/api/verify-payment', async (req, res) => {
     }
 });
 
+app.post('/api/create-razorpay-order', async (req, res) => {
+    const { total } = req.body;
+    try {
+        const order = await razorpay.orders.create({
+            amount: total * 100, // paise
+            currency: 'INR',
+            receipt: `receipt_${Date.now()}`
+        });
+        res.json({ success: true, order });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.get('/api/config/razorpay-key', (req, res) => {
+    res.json({ 
+        keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_your_id'
+    });
+});
+
 app.listen(5000, () => console.log('🚀 Server running on port 5000'));

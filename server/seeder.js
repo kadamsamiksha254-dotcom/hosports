@@ -15,7 +15,7 @@ const sampleProducts = [
         price: 400, 
         category: 'Activewear', 
         description: 'Crafted from premium moisture-wicking fabric with superior comfort and durability. Perfect for intense workouts and everyday wear. Features breathable mesh design and enhanced flexibility for maximum performance.',
-        image: '/images/polo_tshirt_1.jpeg'
+        image: 'http://localhost:5000/images/polo5.jpg'
     },
     { 
         name: 'Elite Performance Jersey', 

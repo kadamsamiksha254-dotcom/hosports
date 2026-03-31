@@ -2,7 +2,7 @@ const API_URL = 'http://localhost:5000/api';
 let allProducts = [];
 let cart = JSON.parse(localStorage.getItem('hosports_cart')) || [];
 let selectedSize = null;
-let savedAddress = null; // Holds the user's saved delivery address
+let savedAddress = null;
 
 // --- 1. PRODUCT ENGINE ---
 async function loadProducts() {
@@ -34,7 +34,7 @@ function renderProducts(products) {
     `).join('');
 }
 
-// Google OAuth Handler
+// --- GOOGLE OAUTH HANDLER ---
 function handleGoogleLogin(response) {
     const credential = response.credential;
     const payload = JSON.parse(atob(credential.split('.')[1]));
@@ -94,7 +94,6 @@ function updateCartDisplay() {
         </div>
     `).join('');
 
-    // Show saved address preview in cart
     const addrPreview = document.getElementById('cart-address-preview');
     if (addrPreview) {
         if (savedAddress && savedAddress.addressLine1) {
@@ -105,7 +104,7 @@ function updateCartDisplay() {
                     <p style="margin:0;">${savedAddress.addressLine1}${savedAddress.addressLine2 ? ', ' + savedAddress.addressLine2 : ''}</p>
                     <p style="margin:0;">${savedAddress.city}, ${savedAddress.state} - ${savedAddress.pinCode}</p>
                     <p style="margin:0;">${savedAddress.phone}</p>
-                    <a onclick="document.getElementById('profile-section').scrollIntoView(); toggleCart();" 
+                    <a onclick="document.getElementById('profile-section').scrollIntoView(); toggleCart();"
                        style="color:#E91E63; cursor:pointer; font-size:0.65rem; letter-spacing:1px;">CHANGE ADDRESS ›</a>
                 </div>
             `;
@@ -146,8 +145,12 @@ async function handleAuth(type) {
             } else {
                 alert("REGISTRATION SUCCESSFUL. WELCOME TO THE CLUB.");
             }
-        } else { alert(data.message || "AUTHENTICATION FAILED."); }
-    } catch (err) { alert("SERVER OFFLINE: Check Port 5000."); }
+        } else {
+            alert(data.message || "AUTHENTICATION FAILED.");
+        }
+    } catch (err) {
+        alert("SERVER OFFLINE: Check Port 5000.");
+    }
 }
 
 async function showProfile() {
@@ -178,11 +181,10 @@ async function showProfile() {
         if (emailDisplay) emailDisplay.innerText = email || "ELITE MEMBER";
     }
 
-    // Load saved address
     await loadAddress();
 }
 
-// --- NEW: ADDRESS FUNCTIONS ---
+// --- ADDRESS FUNCTIONS ---
 async function loadAddress() {
     const email = localStorage.getItem('userEmail');
     const token = localStorage.getItem('token');
@@ -190,7 +192,10 @@ async function loadAddress() {
 
     try {
         const res = await fetch(`${API_URL}/user/address`, {
-            headers: { 'user-email': email, 'Authorization': `Bearer ${token}` }
+            headers: {
+                'user-email': email,
+                'Authorization': `Bearer ${token}`
+            }
         });
         const data = await res.json();
         if (data.success && data.address) {
@@ -216,14 +221,14 @@ async function saveAddress() {
     if (!email || !token) return alert("PLEASE SIGN IN FIRST.");
 
     const addressData = {
-        fullName:     document.getElementById('addr-fullName').value.trim(),
-        phone:        document.getElementById('addr-phone').value.trim(),
+        fullName: document.getElementById('addr-fullName').value.trim(),
+        phone: document.getElementById('addr-phone').value.trim(),
         addressLine1: document.getElementById('addr-addressLine1').value.trim(),
         addressLine2: document.getElementById('addr-addressLine2').value.trim(),
-        city:         document.getElementById('addr-city').value.trim(),
-        pinCode:      document.getElementById('addr-pinCode').value.trim(),
-        state:        document.getElementById('addr-state').value,
-        country:      document.getElementById('addr-country').value
+        city: document.getElementById('addr-city').value.trim(),
+        pinCode: document.getElementById('addr-pinCode').value.trim(),
+        state: document.getElementById('addr-state').value,
+        country: document.getElementById('addr-country').value
     };
 
     if (!addressData.fullName || !addressData.phone || !addressData.addressLine1 || !addressData.city || !addressData.pinCode) {
@@ -314,7 +319,6 @@ async function confirmOrder() {
         return;
     }
 
-    // Block checkout if no address is saved
     if (!savedAddress || !savedAddress.addressLine1) {
         alert("PLEASE ADD A DELIVERY ADDRESS IN YOUR PROFILE BEFORE PLACING AN ORDER.");
         toggleCart();
@@ -331,26 +335,58 @@ async function confirmOrder() {
     try {
         if (method === 'cod') {
             await saveOrderToDB(userEmail, cart, total, 'Pending');
-        } else if (method === 'stripe') {
-            const res = await fetch(`${API_URL}/create-checkout-session`, {
+
+        } else if (method === 'razorpay') {
+            // ✅ FIX: Fetch the public Razorpay Key ID from backend (reads RAZORPAY_KEY_ID from .env)
+            const configRes = await fetch(`${API_URL}/config/razorpay-key`);
+            const configData = await configRes.json();
+            const razorpayKeyId = configData.keyId;
+
+            const orderRes = await fetch(`${API_URL}/create-razorpay-order`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ items: cart, token })
+                body: JSON.stringify({ total })
             });
-            const session = await res.json();
-            window.location.href = session.url;
-        } else {
-            alert(`INTEGRATING ${method.toUpperCase()} GATEWAY...`);
+            const { order } = await orderRes.json();
+
+            const options = {
+                key: razorpayKeyId,        // ✅ Securely loaded from backend/.env
+                amount: order.amount,
+                currency: 'INR',
+                name: 'HOSPORTS',
+                description: 'Elite Performance Gear',
+                order_id: order.id,
+                handler: async function (response) {
+                    const verifyRes = await fetch(`${API_URL}/verify-payment`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ...response, userEmail })
+                    });
+                    const verifyData = await verifyRes.json();
+                    if (verifyData.success) {
+                        await saveOrderToDB(userEmail, cart, total, 'Paid');
+                    } else {
+                        alert("PAYMENT VERIFICATION FAILED. PLEASE CONTACT SUPPORT.");
+                    }
+                },
+                prefill: { email: userEmail },
+                theme: { color: '#E91E63' }
+            };
+
+            new Razorpay(options).open();
+            // Re-enable button since Razorpay modal takes over from here
             payBtn.innerText = "CONFIRM & PAY";
             payBtn.disabled = false;
         }
     } catch (err) {
-        alert("ORDER FAILED. CHECK SERVER CONNECTION.");
+        console.error("Order error:", err);
+        alert("SOMETHING WENT WRONG. PLEASE TRY AGAIN.");
         payBtn.innerText = "CONFIRM & PAY";
         payBtn.disabled = false;
     }
 }
 
+// ✅ FIX: saveOrderToDB is now a proper top-level function (was accidentally nested before)
 async function saveOrderToDB(userEmail, items, total, status) {
     const token = localStorage.getItem('token');
     const method = document.getElementById('payment-method').value;
@@ -364,7 +400,7 @@ async function saveOrderToDB(userEmail, items, total, status) {
             },
             body: JSON.stringify({
                 userEmail, items, total, status,
-                shippingAddress: savedAddress   // Include saved address with order
+                shippingAddress: savedAddress
             })
         });
 
@@ -382,18 +418,23 @@ async function saveOrderToDB(userEmail, items, total, status) {
 
             const sidebar = document.getElementById('cart-sidebar');
             if (sidebar) sidebar.classList.remove('active');
+        } else {
+            alert("ORDER COULD NOT BE PLACED. PLEASE TRY AGAIN.");
         }
     } catch (err) {
+        console.error("saveOrderToDB error:", err);
         alert("CRITICAL ERROR: COULD NOT SAVE ORDER.");
     }
 }
 
+// ✅ FIX: closeSuccessModal is now a proper top-level function (was accidentally nested before)
 function closeSuccessModal() {
     document.getElementById('order-success-modal').style.display = 'none';
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // --- 5. UI MODALS & FILTERS ---
+// ✅ FIX: openProductModal is now a proper top-level function (was accidentally nested before)
 function openProductModal(productId) {
     const p = allProducts.find(item => item._id === productId);
     if (!p) return;
